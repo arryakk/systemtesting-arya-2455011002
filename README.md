@@ -1,165 +1,72 @@
-# NODE-MART Kiosk — a JavaScript testing practice ground
+# NODE-MART Kiosk — Pengujian Sistem (Vitest)
 
 **Nama:** I Putu Arya Dipta Yudistira  
 **NIM:** 2455011002  
 
-A cashier / kiosk app built specifically so you can practice
-**unit testing**, **parametrized testing**, and **edge/boundary testing**
-with [Vitest](https://vitest.dev) (the JS twin of pytest).
+Repository ini berisi implementasi **unit testing**, **parametrized testing**, **edge/boundary testing**, dan **mocking** menggunakan [Vitest](https://vitest.dev) untuk aplikasi kasir/kiosk **NODE-MART**.
 
-> **Money is integer cents, always.** JavaScript floats can't represent
-> `0.1 + 0.2` — so `350` means $3.50. This isn't a compromise, it's the
-> industry-standard JS money pattern, and the float traps around it
-> (`toCents("")`, `0.1+0.2`, sub-cent strings) are built into the exercises.
+> **Catatan pola uang:** Nilai uang direpresentasikan dalam satuan sen (integer) untuk menghindari masalah presisi floating-point JavaScript (misalnya `350` berarti `$3.50`).
 
-```
-src/                       the app (what you test)
-├── products.js            catalog + EAN-13 barcode checksums
-├── cart.js                quantities, limits, age checks, subtotal
-├── pricing.js             coupons, BOGO, tax proration, loyalty, totals
-├── payment.js             cash/card, change, split payments, toCents traps
-├── terminal.js            flaky card device + retry/idempotency service
-│                          ← the mocking playground (vi.fn / vi.spyOn)
-├── inventory.js           stock ledger  ← contains ONE planted bug
-└── receipt.js             pure formatting functions
-cli.js                     interactive cashier app (npm run cli)
-test/
-├── fixtures.js            shared factories (the conftest.py of this repo)
-├── cart.demo.test.js      DEMO: unit tests, toThrow ≈ pytest.raises
-├── pricing.param.test.js  DEMO: it.each tables, rounding boundaries
-├── payment.edge.test.js   DEMO: edge/boundary testing mindset
-├── receipt.demo.test.js   DEMO: golden-output + end-to-end checkout flow
-├── terminal.mock.demo.test.js  DEMO: vi.fn(), vi.spyOn(), scripted flakiness
-├── inventory.bughunt.test.js   BUG HUNT: correct behavior → currently RED
-└── practice/              TODO stubs for YOU to write (incl. terminal mocks)
-```
+## Struktur Project
 
-## Setup
+```text
+src/                              Kode sumber aplikasi yang diuji
+├── products.js                   Katalog produk & validasi checksum barcode EAN-13
+├── cart.js                       Keranjang belanja, batas qty, cek usia, subtotal
+├── pricing.js                    Promo/kupon (termasuk tanggal expired), BOGO, pajak, poin loyalitas
+├── payment.js                    Pembayaran tunai/kartu, kembalian, split payment, konversi toCents
+├── terminal.js                   Simulasi terminal kartu + retry/idempotency
+├── inventory.js                  Pencatatan stok barang (StockLedger)
+├── receipt.js                    Pemformatan uang, paginasi, ID transaksi, cetak struk
+└── errors.js                     Hierarki custom error (KioskError)
 
-```bash
-npm install
+test/                             Kumpulan file pengujian
+├── fixtures.js                   Data & helper bersama untuk pengujian
+├── all-functions.test.js         Test case baru yang menguji seluruh function di src/
+├── cart.demo.test.js             Demo unit test keranjang belanja
+├── pricing.param.test.js         Demo parametrized test (it.each) & pembulatan
+├── payment.edge.test.js          Demo edge/boundary testing pembayaran
+├── receipt.demo.test.js          Demo golden-output struk & alur checkout
+├── terminal.mock.demo.test.js    Demo mocking & spying (vi.fn / vi.spyOn)
+├── inventory.bughunt.test.js     Pengujian batas stok (StockLedger)
+└── practice/                     Test latihan yang sudah dilengkapi seluruhnya
+    ├── products.practice.test.js
+    ├── pricing.practice.test.js
+    ├── receipt.practice.test.js
+    └── terminal.practice.test.js
 ```
 
-This installs Vitest, the test runner. Skip it if `node_modules/` exists.
+## Ringkasan Pengerjaan
 
-## What you should see out of the box
+1. **Perbaikan Bug Stok (`src/inventory.js`):**
+   Memperbaiki kondisi batas pada `StockLedger.reserve` dari `qty >= available` menjadi `qty > available` agar pemesanan sejumlah tepat seluruh stok yang tersedia tetap berhasil.
+2. **Melengkapi 37 Test Case di `test/practice/`:**
+   Mengisi seluruh `it.todo(...)` pada `products.practice.test.js`, `pricing.practice.test.js`, `receipt.practice.test.js`, dan `terminal.practice.test.js`.
+3. **Menambahkan Test Case Baru (`test/all-functions.test.js`):**
+   Menguji seluruh class dan function yang diekspor di semua modul `src/`, termasuk:
+   * Validasi promo/kupon sebelum, tepat pada, dan sesudah tanggal kedaluwarsa (`SUMMER`, `EXPIRED1`, `SAVE5`, `WELCOME10`, `HALFOFF`).
+   * Validasi barcode EAN-13, manajemen keranjang, cek usia, dan batas maksimal per transaksi.
+   * Perhitungan BOGO, pajak, poin loyalitas, konversi sen, pecahan kembalian, split payment, manajemen stok, format struk, serta retry/refund terminal kartu.
 
-```bash
-npm test
-Test Files  1 failed | 9 passed (10)
-Tests       2 failed | 194 passed | 37 todo
-```
+## Cara Menjalankan
 
-- **194 passing demos** — unit, parametrize, edge, golden, and mocking handbook.
-- **37 todos** — the practice stubs (`it.todo(...)`) waiting for you.
-- **2 failures** — intentional: a bug hunt (below).
+1. **Install dependensi:**
+   ```bash
+   npm install
+   ```
+2. **Jalankan seluruh test:**
+   ```bash
+   npm test
+   ```
+   *(Di Windows PowerShell apabila `npm.ps1` diblokir Execution Policy, gunakan `npm.cmd test`.)*
 
-## Exercise roadmap
+3. **Hasil pengujian saat ini:**
+   * **11 Test Files passed**
+   * **252 Tests passed** (0 failed, 0 todo)
 
-### 1. Bug hunt (start here)
-`test/inventory.bughunt.test.js` encodes the *correct* behavior of the stock
-ledger. Two parametrized rows fail. Do **not** look at the implementation
-yet:
-
-1. Read the failing table rows. What input pattern is red?
-2. Predict the bug in one sentence.
-3. Open `src/inventory.js`, find the operator that proves you right.
-4. Fix it. `npm test` should go fully green (except your todos).
-
-The bug is a one-character boundary slip — exactly what real off-by-one
-stock incidents look like.
-
-### 2. Fill the practice stubs
-```bash
-npm run practice
-```
-Complete every TODO in `test/practice/`:
-- `products.practice.test.js` — barcode corruption, catalog invariants, JS type traps
-- `receipt.practice.test.js` — money formatting table, pagination edges, golden receipt
-- `pricing.practice.test.js` — coupon stacking, tax proration, loyalty caps, rate tables
-- `terminal.practice.test.js` — mocks/spies/fake-timers (see step 3 first)
-
-Rule: compute the *expected value by hand* before you print what the code
-gives you. If they disagree, decide who's wrong — don't paste the actual
-value into the test just to go green.
-
-### 3. Mocks & spies (terminal layer)
-`src/terminal.js` splits the card problem in two:
-
-- `FlakyCardTerminal` — the "device": real timers, `Math.random()` declines,
-  timeouts. **Untestable by design** — that's the point.
-- `runCardCheckout` / `runCardRefund` — the logic: retries with exponential
-  backoff, idempotency keys (retries must not double-charge), fail-fast
-  validation, and the rule that **declines never retry**.
-
-Read `test/terminal.mock.demo.test.js` for the patterns:
-
-```js
-const terminal = { charge: vi.fn()
-  .mockRejectedValueOnce(new Error("TIMEOUT"))
-  .mockResolvedValue({ status: "approved", authCode: "A1" }) };
-await runCardCheckout({ totalCents: 500, terminal, sleep: async () => {} });
-expect(terminal.charge).toHaveBeenCalledTimes(2);
-expect(terminal.charge).toHaveBeenCalledWith(500, expect.objectContaining({
-  idempotencyKey: expect.any(String),
-}));
-```
-
-Then do `test/practice/terminal.practice.test.js`: refund retries, backoff
-schedule tables, contract violations, `vi.spyOn(Math, "random")` to tame the
-real device, and a hard-mode `vi.useFakeTimers()` stub. Note the demo's
-*Vitest 4 surprise*: `mockReset()` restores the constructor implementation —
-older blog posts (and jest ≤29) say it blanks the function. Test the
-library's real behavior, not the tutorial's memory.
-
-### 4. Write your own (suggestions)
-- `test/receipt.demo.test.js` shows the golden pattern — now write one for
-  a cart containing the tax-exempt milk, so the receipt renders WITHOUT a
-  DISCOUNT line but WITH a loyalty line. Pin every string.
-- Invariant table: `payCash(t, t + x)` should always give change `x`.
-- Mutation practice: flip `>=` to `>` in `pricing.applyCoupon`'s min-spend
-  check, or change a rounding constant — do your tests die? A green suite
-  after a mutation means your tests missed something.
-- Add a real BOGO coupon kind *test-first*: write the `it.each` table of
-  expected discounts, watch it fail, then implement it in `src/pricing.js`.
-- Fuzz-lite: generate 100 random carts; assert `total >= 0` and
-  `discount <= subtotal` always hold.
-
-## pytest → Vitest cheat sheet
-
-| pytest                          | Vitest                                   |
-|---------------------------------|------------------------------------------|
-| `@pytest.fixture` / conftest.py | factory functions in `test/fixtures.js`  |
-| `def test_x():`                 | `it("x", () => {...})`                   |
-| `class TestX:`                  | `describe("X", () => {...})`             |
-| `@pytest.mark.parametrize`      | `it.each([[1,2],[3,4]])("...", fn)`      |
-| `pytest.raises(Err, match=..)`  | `expect(fn).toThrow(Err)` + `/regex/`    |
-| `assert a == b`                 | `expect(a).toBe(b)` (values: `toEqual`)  |
-| `pytest.skip("TODO")`           | `it.todo("TODO")`                        |
-| `mocker` fixture / unittest.mock| `vi.fn()`, `vi.spyOn(obj, "method")`     |
-| `mock.return_value` / `side_effect` | `mockResolvedValue` / `mockRejectedValueOnce` chains |
-| `mock.call_count` / `assert_called_with` | `toHaveBeenCalledTimes` / `toHaveBeenCalledWith` |
-| `freezegun` / `monkeypatch.setattr` | `vi.useFakeTimers()` / `vi.spyOn(Math, "random")` |
-| `pytest -k boundary -x`         | `npm test -- -t boundary`                |
-| Decimal money                   | integer cents + `roundDiv`               |
-
-## Playing with the app itself
+## Menjalankan Aplikasi CLI (Opsional)
 
 ```bash
 npm run cli
-> menu
-> scan 3457 2
-> id 1100
-> coupon WELCOME10
-> show
-> pay cash 25.00
-> pay card
-> refund AUTH1 7.00
 ```
-
-Type `help` inside the kiosk for the full command list. `scan` accepts a
-barcode or its last 4 digits; `id` verifies age for the cider; `pay card`
-goes through the FLAKY terminal, so watch it retry, decline, or succeed.
-
-Note: the shipped `inventory.js` bug also bites the CLI — trying to buy the
-*last* units in stock (exactly all 20 of one item) errors out until you fix it.
+Ketik `help` di dalam aplikasi untuk melihat daftar perintah kasir interaktif (`menu`, `scan`, `id`, `coupon`, `show`, `pay cash`, `pay card`, `refund`).
